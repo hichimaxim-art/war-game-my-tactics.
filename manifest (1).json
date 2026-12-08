@@ -1,0 +1,12 @@
+{
+  "background_color": "#000000",
+  "dir": "ltr",
+  "display": "standalone",
+  "name": "War",
+  "orientation": "any",
+  "scope": "/",
+  "short_name": "War",
+  "start_url": "/",
+  "theme_color": "#a43030",
+  "description": "Пошаговая тактическая игра"
+}
