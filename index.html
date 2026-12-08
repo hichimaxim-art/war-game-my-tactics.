@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Тактика: Умный ИИ</title>
+    <style>
+        * { box-sizing: border-box; font-family: 'Segoe UI', sans-serif; user-select: none; -webkit-tap-highlight-color: transparent; }
+        body { background-color: #0f0f0f; color: #eee; margin: 0; display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; }
+
+        /* Экраны */
+        .screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: #0f0f0f; display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 100; padding: 10px; overflow-y: auto; }
+        .screen.hidden { display: none; }
+        
+        .menu-box { background: #1a1a1a; padding: 20px; border-radius: 12px; border: 1px solid #333; width: 100%; max-width: 450px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.8); margin: auto; }
+        h1 { color: #60a5fa; margin-top: 0; font-size: 22px; text-transform: uppercase; letter-spacing: 1px; }
+        
+        .map-option { background: #2d2d2d; padding: 15px; border-radius: 8px; margin-bottom: 10px; cursor: pointer; border: 2px solid transparent; text-align: left; transition: 0.2s; display: flex; justify-content: space-between; align-items: center; }
+        .map-option:hover { background: #3d3d3d; }
+        .map-option.selected { border-color: #fbbf24; background: #374151; }
+        .map-option h3 { margin: 0 0 5px 0; color: #fff; font-size: 16px; }
+        .map-option p { margin: 0; color: #aaa; font-size: 12px; }
+        .map-icon { font-size: 30px; margin-right: 15px; }
+
+        .btn { width: 100%; padding: 14px; background: #2563eb; color: white; border: none; border-radius: 6px; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 15px; transition: 0.2s; }
+        .btn.green { background: #059669; }
+
+        /* --- ИГРА --- */
+        .game-ui { display: flex; flex-direction: column; height: 100%; width: 100%; }
+        
+        /* Верхняя панель */
+        .top-bar { background-color: #1a1a1a; padding: 4px 8px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #333; height: 40px; font-size: 11px; }
+        .res-item { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .res-label { color: #888; font-size: 9px; }
+        .res-val { font-size: 14px; font-weight: bold; color: #4ade80; }
+        .res-val.ap { color: #fbbf24; }
+        .res-val.turn { color: #60a5fa; }
+        .enemy-info { color: #f87171; font-size: 10px; font-weight: bold; }
+
+        /* Карта */
+        .map-container { flex: 1; position: relative; background-color: #000; display: flex; justify-content: center; align-items: center; padding: 2px; overflow: hidden; }
+        .grid { display: grid; gap: 1px; width: 100%; height: 100%; max-width: 100vh; max-height: 100vh; }
+        
+        /* Клетки */
+        .tile { background-color: #1a1a1a; border: 1px solid #0a0a0a; display: flex; justify-content: center; align-items: center; cursor: pointer; position: relative; }
+        .tile.terr-red { background-color: rgba(153, 27, 27, 0.4); }
+        .tile.terr-blue { background-color: rgba(30, 58, 138, 0.4); }
+        .tile.selected { border: 2px solid #fbbf24; z-index: 5; box-shadow: inset 0 0 10px #fbbf24; }
+        
+        /* Рельеф */
+        .tile.mountain { background-color: #374151; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%234b5563'%3E%3Cpath d='M14 6l-3.75 5 2.85 3.8-1.6 1.2C9.81 13.75 7 10 7 10l-6 8h22L14 6z'/%3E%3C/svg%3E"); background-size: 60%; background-repeat: no-repeat; background-position: center; }
+        .tile.water { background-color: #1e3a8a; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%233b82f6'%3E%3Cpath d='M12 2c-5.33 4.55-8 8.48-8 11.8 0 4.98 3.8 8.2 8 8.2s8-3.22 8-8.2c0-3.32-2.67-7.25-8-11.8z'/%3E%3C/svg%3E"); background-size: 50%; background-repeat: no-repeat; background-position: center; }
+        .tile.desert { background-color: #422006; }
+
+        /* Юниты */
+        .unit { width: 90%; height: 90%; border-radius: 4px; display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 10; position: relative; }
+        .unit.red { background: linear-gradient(135deg, #7f1d1d, #ef4444); border: 1px solid #fca5a5;}
+        .unit.blue { background: linear-gradient(135deg, #1e3a8a, #3b82f6); border: 1px solid #93c5fd;}
+        .unit-icon { width: 60%; height: 60%; fill: white; }
+        .hp-bar-bg { position: absolute; bottom: 1px; left: 10%; width: 80%; height: 3px; background: rgba(0,0,0,0.8); border-radius: 2px; }
+        .hp-bar-fill { height: 100%; background: #4ade80; border-radius: 2px; transition: width 0.2s; }
+        .star { position: absolute; top: -4px; right: -4px; color: #fbbf24; font-size: 10px; text-shadow: 1px 1px 2px #000; }
+
+        .float-text { position: absolute; font-weight: bold; pointer-events: none; animation: floatUp 0.8s forwards; z-index: 100; text-shadow: 1px 1px 2px #000; font-size: 14px; }
+        @keyframes floatUp { 0% { opacity: 1; transform: translateY(0) scale(1); } 100% { opacity: 0; transform: translateY(-20px) scale(1.2); } }
+
+        /* Нижняя панель */
+        .bottom-panel { background-color: #1a1a1a; border-top: 1px solid #333; display: flex; flex-direction: column; }
+        .log-box { height: 22px; background: #000; padding: 2px 5px; overflow-y: auto; font-size: 10px; color: #888; white-space: nowrap; }
+        .log-entry { display: inline-block; margin-right: 10px; }
+        .log-entry.warn { color: #fbbf24; }
+        
+        .tabs { display: flex; height: 30px; }
+        .tab { flex: 1; display: flex; justify-content: center; align-items: center; background: #222; color: #777; cursor: pointer; font-size: 11px; border-bottom: 2px solid transparent; text-transform: uppercase; }
+        .tab.active { background: #1a1a1a; color: #fff; border-bottom-color: #60a5fa; }
+
+        .actions { display: flex; padding: 5px; gap: 4px; height: 55px; }
+        button.action-btn { flex: 1; background-color: #2d2d2d; color: white; border: 1px solid #444; border-radius: 6px; font-size: 11px; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; }
+        button.action-btn:active { background-color: #444; }
+        button.action-btn:disabled { background-color: #111; color: #444; border-color: #222; cursor: not-allowed; }
+        .cost { font-size: 10px; color: #fbbf24; background: #000; padding: 1px 4px; border-radius: 4px; }
+        .tab-content { display: none; }
+        .tab-content.active { display: flex; }
+        
+        .logout-btn { position: absolute; top: 5px; right: 5px; background: #7f1d1d; color: #fca5a5; border: none; padding: 4px 8px; border-radius: 4px; font-size: 10px; cursor: pointer; z-index: 50; }
+    </style>
+</head>
+<body>
+
+    <!-- ЭКРАН ВЫБОРА КАРТЫ -->
+    <div class="screen" id="screen-maps">
+        <div class="menu-box">
+            <h1>Выбор ТВД</h1>
+            <div class="map-option" onclick="selectMap('desert', this)">
+                <div style="display:flex; align-items:center;">
+                    <div class="map-icon">🌵</div>
+                    <div>
+                        <h3>Пустыня</h3>
+                        <p>Открытая местность. Артиллерия бьет на +1 клетку.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="map-option" onclick="selectMap('mountains', this)">
+                <div style="display:flex; align-items:center;">
+                    <div class="map-icon">⛰️</div>
+                    <div>
+                        <h3>Горы</h3>
+                        <p>Непроходимый рельеф. Защита +30%, но ходить сложно.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="map-option" onclick="selectMap('river', this)">
+                <div style="display:flex; align-items:center;">
+                    <div class="map-icon">🌊</div>
+                    <div>
+                        <h3>Речная долина</h3>
+                        <p>Вода замедляет и наносит урон. Держитесь суши.</p>
+                    </div>
+                </div>
+            </div>
+            <button class="btn green" onclick="startGame()">В бой!</button>
+        </div>
+    </div>
+
+    <!-- ИГРОВОЙ ЭКРАН -->
+    <div class="game-ui hidden" id="screen-game">
+        <button class="logout-btn" onclick="location.reload()">Выход</button>
+        
+        <div class="top-bar">
+            <div class="res-item"><span class="res-label">Ваша Казна</span><span class="res-val" id="ui-money">50</span></div>
+            <div class="res-item"><span class="res-label">Действия</span><span class="res-val ap" id="ui-ap">2/2</span></div>
+            <div class="res-item"><span class="res-label">Ход</span><span class="res-val turn" id="ui-turn">1</span></div>
+            <div class="res-item"><span class="res-label">Казна ИИ</span><span class="res-val enemy-info" id="ui-enemy-money">0</span></div>
+        </div>
+
+        <div class="map-container" id="mapContainer">
+            <div class="grid" id="grid"></div>
+        </div>
+
+        <div class="bottom-panel">
+            <div class="log-box" id="ui-log"></div>
+            <div class="tabs">
+                <div class="tab active" onclick="switchTab('army', this)">Армия</div>
+                <div class="tab" onclick="switchTab('tech', this)">Наука</div>
+            </div>
+            <div class="tab-content active" id="tab-army">
+                <div class="actions">
+                    <button class="action-btn" onclick="createUnit('infantry')" id="btn-inf">Пехота<br><span class="cost">10</span></button>
+                    <button class="action-btn" onclick="createUnit('tank')" id="btn-tank">Танк<br><span class="cost">25</span></button>
+                    <button class="action-btn" onclick="createUnit('artillery')" id="btn-art">Арт-я<br><span class="cost">20</span></button>
+                    <!-- Кнопка хода УДАЛЕНА, так как ход идет автоматически -->
+                </div>
+            </div>
+            <div class="tab-content" id="tab-tech">
+                <div class="actions">
+                    <button class="action-btn" onclick="upgradeTech('weapon')" id="btn-tech-weap">Оружие<br><span class="cost">20</span></button>
+                    <button class="action-btn" onclick="upgradeTech('eco')" id="btn-tech-eco">Экономика<br><span class="cost">20</span></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- КОНФИГУРАЦИЯ ---
+        const UNIT_TYPES = {
+            infantry: { cost: 10, hp: 100, dmg: 20, range: 1, icon: '<path d="M12 2L2 22h20L12 2zm0 4l6 14H6l6-14z"/>' },
+            tank:     { cost: 25, hp: 180, dmg: 35, range: 1, icon: '<path d="M4 14v4h16v-4h-4l-2-4h-4l-2 4H4zm6-6h4v2h-4V8z"/>' },
+            artillery:{ cost: 20, hp: 80,  dmg: 45, range: 2, icon: '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-1-13h2v6h-2zm0 8h2v2h-2z"/>' }
+        };
+
+        const GRID_SIZE = 10;
+        let selectedMap = 'desert';
+        let state = {};
+        let selectedUnitId = null;
+        
+        const gridEl = document.getElementById('grid');
+        const logBox = document.getElementById('ui-log');
+
+        function selectMap(mapId, element) {
+            selectedMap = mapId;
+            document.querySelectorAll('.map-option').forEach(el => el.classList.remove('selected'));
+            element.classList.add('selected');
+        }
+
+        function startGame() {
+            document.getElementById('screen-maps').classList.add('hidden');
+            document.getElementById('screen-game').classList.remove('hidden');
+            initGame();
+        }
+
+        // --- ИНИЦИАЛИЗАЦИЯ ---
+        function initGame() {
+            gridEl.style.gridTemplateColumns = `repeat(${GRID_SIZE}, 1fr)`;
+            gridEl.style.gridTemplateRows = `repeat(${GRID_SIZE}, 1fr)`;
+
+            state = {
+                turn: 1, 
+                money: 50, 
+                enemyMoney: 50, // ИИ тоже имеет деньги
+                actionPoints: 2, maxAP: 2,
+                weaponLvl: 1.0, ecoLvl: 1.0, weather: 'clear',
+                units: [], territory: {}, terrain: {},
+                isEnemyTurn: false
+            };
+
+            // Генерация рельефа
+            for (let y = 0; y < GRID_SIZE; y++) {
+                for (let x = 0; x < GRID_SIZE; x++) {
+                    let t = 'normal';
+                    if (selectedMap === 'mountains' && Math.random() < 0.25) t = 'mountain';
+                    if (selectedMap === 'river' && (x === 4 || x === 5 || Math.random() < 0.15)) t = 'water';
+                    if (selectedMap === 'desert' && Math.random() < 0.1) t = 'desert';
+                    state.terrain[`${x}-${y}`] = t;
+                    state.territory[`${x}-${y}`] = 'neutral';
+                }
+            }
+
+            // Начальные войска
+            state.units = [
+                { id: 1, team: 'red', type: 'infantry', x: 0, y: 9, hp: 100, maxHp: 100, dmg: 20, range: 1, lvl: 1, xp: 0 },
+                { id: 2, team: 'red', type: 'tank', x: 1, y: 9, hp: 180, maxHp: 180, dmg: 35, range: 1, lvl: 1, xp: 0 },
+                { id: 3, team: 'blue', type: 'infantry', x: 9, y: 0, hp: 100, maxHp: 100, dmg: 15, range: 1, lvl: 1, xp: 0 },
+                { id: 4, team: 'blue', type: 'artillery', x: 8, y: 0, hp: 80, maxHp: 80, dmg: 40, range: 2, lvl: 1, xp: 0 }
+            ];
+
+            initMap();
+        }
+
+        function initMap() {
+            gridEl.innerHTML = '';
+            for (let y = 0; y < GRID_SIZE; y++) {
+                for (let x = 0; x < GRID_SIZE; x++) {
+                    const tile = document.createElement('div');
+                    tile.className = 'tile';
+                    tile.id = `tile-${x}-${y}`;
+                    if (state.terrain[`${x}-${y}`] === 'mountain') tile.classList.add('mountain');
+                    if (state.terrain[`${x}-${y}`] === 'water') tile.classList.add('water');
+                    if (state.terrain[`${x}-${y}`] === 'desert') tile.classList.add('desert');
+                    tile.onclick = () => handleTileClick(x, y);
+                    gridEl.appendChild(tile);
+                }
+            }
+            updateUI();
+        }
+
+        // --- ОБНОВЛЕНИЕ ЭКРАНА ---
+        function updateUI() {
+            document.getElementById('ui-money').innerText = Math.floor(state.money);
+            document.getElementById('ui-enemy-money').innerText = Math.floor(state.enemyMoney);
+            document.getElementById('ui-ap').innerText = `${state.actionPoints}/${state.maxAP}`;
+            document.getElementById('ui-turn').innerText = state.turn;
+
+            document.getElementById('btn-inf').disabled = state.money < 10 || state.isEnemyTurn;
+            document.getElementById('btn-tank').disabled = state.money < 25 || state.isEnemyTurn;
+            document.getElementById('btn-art').disabled = state.money < 20 || state.isEnemyTurn;
+            document.getElementById('btn-tech-weap').disabled = state.money < 20 || state.isEnemyTurn;
+            document.getElementById('btn-tech-eco').disabled = state.money < 20 || state.isEnemyTurn;
+
+            document.querySelectorAll('.unit').forEach(e => e.remove());
+            document.querySelectorAll('.tile').forEach(e => e.classList.remove('selected', 'terr-red', 'terr-blue'));
+
+            for (let key in state.territory) {
+                const [x, y] = key.split('-').map(Number);
+                const tile = document.getElementById(`tile-${x}-${y}`);
+                if (tile) {
+                    if (state.territory[key] === 'red') tile.classList.add('terr-red');
+                    if (state.territory[key] === 'blue') tile.classList.add('terr-blue');
+                }
+            }
+
+            state.units.forEach(u => {
+                const tile = document.getElementById(`tile-${u.x}-${u.y}`);
+                if (tile) {
+                    const uEl = document.createElement('div');
+                    uEl.className = `unit ${u.team}`;
+                    const iconSvg = `<svg class="unit-icon" viewBox="0 0 24 24">${UNIT_TYPES[u.type].icon}</svg>`;
+                    const hpPercent = (u.hp / u.maxHp) * 100;
+                    const hpColor = hpPercent > 50 ? '#4ade80' : (hpPercent > 25 ? '#fbbf24' : '#ef4444');
+                    let star = u.lvl > 1 ? '<div class="star">★</div>' : '';
+                    uEl.innerHTML = iconSvg + star + `<div class="hp-bar-bg"><div class="hp-bar-fill" style="width: ${hpPercent}%; background: ${hpColor}"></div></div>`;
+                    if (u.id === selectedUnitId) tile.classList.add('selected');
+                    tile.appendChild(uEl);
+                }
+            });
+        }
+
+        // --- КЛИКИ ---
+        function handleTileClick(x, y) {
+            if (state.isEnemyTurn || state.actionPoints <= 0) return;
+
+            if (selectedUnitId !== null) {
+                const unit = state.units.find(u => u.id === selectedUnitId);
+                if (!unit) return;
+
+                const targetUnit = state.units.find(u => u.x === x && u.y === y && u.team !== unit.team);
+                if (targetUnit) {
+                    const dist = Math.abs(unit.x - x) + Math.abs(unit.y - y);
+                    if (dist <= unit.range) {
+                        state.actionPoints--;
+                        startBattle(unit, targetUnit);
+                        selectedUnitId = null;
+                        updateUI();
+                        checkAutoEndTurn();
+                    } else { logMsg(`Цель далеко!`); }
+                    return;
+                }
+
+                const ally = state.units.find(u => u.x === x && u.y === y && u.team === unit.team);
+                if (ally) { selectedUnitId = ally.id; updateUI(); return; }
+
+                const dist = Math.abs(unit.x - x) + Math.abs(unit.y - y);
+                const terrainHere = state.terrain[`${x}-${y}`];
+                let moveCost = 1;
+                if (terrainHere === 'water' || terrainHere === 'mountain') moveCost = 2;
+
+                if (dist <= moveCost) {
+                    unit.x = x; unit.y = y;
+                    state.territory[`${x}-${y}`] = 'red';
+                    selectedUnitId = null;
+                    state.actionPoints--;
+                    updateUI();
+                    checkAutoEndTurn();
+                } else { logMsg("Слишком далеко (рельеф замедляет)."); }
+                return;
+            }
+
+            const myUnit = state.units.find(u => u.x === x && u.y === y && u.team === 'red');
+            if (myUnit) {
+                selectedUnitId = myUnit.id;
+                updateUI();
+            }
+        }
+
+        // --- БОЙ ---
+        function startBattle(attacker, defender) {
+            let atkBonus = (attacker.team === 'red' ? state.weaponLvl : 1.0);
+            if (attacker.lvl > 1) atkBonus += 0.5;
+            
+            let atkDmg = attacker.dmg * atkBonus;
+            if (attacker.type === 'artillery' && state.weather === 'rain') atkDmg *= 0.7;
+            if (selectedMap === 'desert' && attacker.type === 'artillery') atkDmg *= 1.2;
+
+            let defReduction = 1.0;
+            if (state.terrain[`${defender.x}-${defender.y}`] === 'mountain') defReduction = 0.7;
+            if (state.terrain[`${defender.x}-${defender.y}`] === 'water') defReduction = 1.3;
+
+            let defDmg = 0;
+            if (Math.abs(attacker.x - defender.x) + Math.abs(attacker.y - defender.y) === 1) {
+                defDmg = defender.dmg * (defender.team === 'red' ? state.weaponLvl : 1.0) * defReduction;
+            }
+
+            defender.hp -= atkDmg * defReduction;
+            attacker.hp -= defDmg;
+
+            attacker.xp += 10;
+            if (attacker.xp >= 30 && attacker.lvl === 1) {
+                attacker.lvl = 2; attacker.dmg *= 1.2;
+                showFloatText(attacker.x, attacker.y, '★', '#fbbf24');
+            }
+
+            showFloatText(attacker.x, attacker.y, defDmg > 0 ? `-${Math.floor(defDmg)}` : '0', '#f87171');
+            showFloatText(defender.x, defender.y, `-${Math.floor(atkDmg * defReduction)}`, '#4ade80');
+
+            if (defender.hp <= 0) {
+                state.units = state.units.filter(u => u.id !== defender.id);
+                state.territory[`${defender.x}-${defender.y}`] = attacker.team;
+            }
+            if (attacker.hp <= 0) {
+                state.units = state.units.filter(u => u.id !== attacker.id);
+            }
+            updateUI();
+            checkGameOver();
+        }
+
+        // --- АВТО-ХОД ---
+        function checkAutoEndTurn() {
+            if (state.actionPoints <= 0 && !state.isEnemyTurn) {
+                state.isEnemyTurn = true;
+                selectedUnitId = null;
+                updateUI();
+                logMsg("Ход ИИ...", 'warn');
+                setTimeout(aiTurn, 600);
+            }
+        }
+
+        // --- ДЕЙСТВИЯ ---
+        function createUnit(type) {
+            if (state.isEnemyTurn) return;
+            const conf = UNIT_TYPES[type];
+            if (state.money < conf.cost) return;
+            state.money -= conf.cost;
+
+            let freeSpot = null;
+            const dirs = [[1,0], [0,-1], [1,-1]];
+            for (let d of dirs) {
+                let nx = 0 + d[0], ny = 9 + d[1];
+                if (!state.units.some(u => u.x === nx && u.y === ny)) { freeSpot = {x: nx, y: ny}; break; }
+            }
+            if (!freeSpot) freeSpot = {x: 0, y: 9};
+
+            state.units.push({ id: Date.now(), team: 'red', type: type, x: freeSpot.x, y: freeSpot.y, hp: conf.hp, maxHp: conf.hp, dmg: conf.dmg, range: conf.range, lvl: 1, xp: 0 });
+            updateUI();
+        }
+
+        function upgradeTech(type) {
+            if (state.isEnemyTurn) return;
+            if (type === 'weapon' && state.money >= 20) { state.money -= 20; state.weaponLvl += 0.2; }
+            if (type === 'eco' && state.money >= 20) { state.money -= 20; state.ecoLvl += 0.2; }
+            updateUI();
+        }
+
+        // --- УМНЫЙ ИИ ---
+        function aiTurn() {
+            // 1. ИИ зарабатывает и строит
+            let income = 10;
+            for (let key in state.territory) if (state.territory[key] === 'blue') income += 2;
+            state.enemyMoney += Math.floor(income * 1.2); // ИИ чуть читерит с экономикой
+
+            // Стратегия закупки: если пехоты меньше 2, строим пехоту. Иначе копим на танки/арту
+            let blueUnits = state.units.filter(u => u.team === 'blue');
+            let infantryCount = blueUnits.filter(u => u.type === 'infantry').length;
+            
+            if (infantryCount < 2 && state.enemyMoney >= 10) {
+                spawnEnemyUnit('infantry');
+            } else if (state.enemyMoney >= 25 && Math.random() > 0.3) {
+                spawnEnemyUnit(Math.random() > 0.5 ? 'tank' : 'artillery');
+            }
+
+            // 2. Движение и атака ИИ
+            let enemies = state.units.filter(u => u.team === 'blue');
+            for (let i = 0; i < 2; i++) { // 2 действия
+                let enemy = enemies[i % enemies.length];
+                if (!enemy || !state.units.some(u => u.id === enemy.id)) continue;
+
+                let closest = null, minDist = 999;
+                state.units.filter(u => u.team === 'red').forEach(myU => {
+                    const dist = Math.abs(enemy.x - myU.x) + Math.abs(enemy.y - myU.y);
+                    if (dist < minDist) { minDist = dist; closest = myU; }
+                });
+
+                if (!closest) continue;
+
+                // Если мало HP (меньше 30%) — отступаем наверх к штабу
+                if (enemy.hp < enemy.maxHp * 0.3) {
+                    let dx = Math.sign(9 - enemy.x);
+                    let dy = Math.sign(0 - enemy.y);
+                    let newX = enemy.x + dx, newY = enemy.y + dy;
+                    if (!state.units.some(u => u.x === newX && u.y === newY)) {
+                        enemy.x = newX; enemy.y = newY;
+                        state.territory[`${newX}-${newY}`] = 'blue';
+                    }
+                    continue;
+                }
+
+                if (minDist <= enemy.range) {
+                    startBattle(enemy, closest);
+                } else {
+                    // Движение к цели
+                    let dx = Math.sign(closest.x - enemy.x);
+                    let dy = Math.sign(closest.y - enemy.y);
+                    
+                    // Артиллерия не подходит вплотную
+                    if (enemy.type === 'artillery' && minDist <= 3) {
+                        dx = -dx; dy = -dy; 
+                    }
+
+                    let newX = enemy.x + dx, newY = enemy.y + dy;
+                    if (!state.units.some(u => u.x === newX && u.y === newY)) {
+                        enemy.x = newX; enemy.y = newY;
+                        state.territory[`${newX}-${newY}`] = 'blue';
+                    }
+                }
+            }
+
+            // Завершение хода ИИ
+            setTimeout(() => {
+                state.turn++;
+                state.isEnemyTurn = false;
+                state.actionPoints = state.maxAP;
+                
+                // Погода
+                const weathers = ['clear', 'rain', 'snow'];
+                state.weather = weathers[Math.floor(Math.random() * weathers.length)];
+                
+                // Наш доход
+                let income = 10;
+                for (let key in state.territory) if (state.territory[key] === 'red') income += 2;
+                state.money += Math.floor(income * state.ecoLvl);
+
+                updateUI();
+                checkGameOver();
+                logMsg("Ваш ход!");
+            }, 600);
+        }
+
+        function spawnEnemyUnit(type) {
+            const conf = UNIT_TYPES[type];
+            state.enemyMoney -= conf.cost;
+
+            // Ищем свободное место возле штаба ИИ (9,0)
+            let freeSpot = null;
+            const dirs = [[-1,0], [0,1], [-1,1]];
+            for (let d of dirs) {
+                let nx = 9 + d[0], ny = 0 + d[1];
+                if (!state.units.some(u => u.x === nx && u.y === ny)) { freeSpot = {x: nx, y: ny}; break; }
+            }
+            if (!freeSpot) return; // Если всё занято, пропускаем
+
+            state.units.push({ 
+                id: Date.now() + Math.random(), team: 'blue', type: type, 
+                x: freeSpot.x, y: freeSpot.y, 
+                hp: conf.hp, maxHp: conf.hp, dmg: conf.dmg, range: conf.range, lvl: 1, xp: 0 
+            });
+            logMsg(`Разведка: ИИ создал ${type}!`, 'warn');
+        }
+
+        // --- ВСПОМОГАТЕЛЬНЫЕ ---
+        function showFloatText(x, y, text, color) {
+            const tile = document.getElementById(`tile-${x}-${y}`);
+            if (!tile) return;
+            const el = document.createElement('div');
+            el.className = 'float-text';
+            el.innerText = text;
+            el.style.color = color;
+            tile.appendChild(el);
+            setTimeout(() => el.remove(), 800);
+        }
+
+        function logMsg(text, type = '') {
+            const div = document.createElement('div');
+            div.className = `log-entry ${type}`;
+            div.innerText = text;
+            logBox.prepend(div);
+            if (logBox.children.length > 10) logBox.removeChild(logBox.lastChild);
+        }
+
+        function checkGameOver() {
+            const reds = state.units.filter(u => u.team === 'red').length;
+            const blues = state.units.filter(u => u.team === 'blue').length;
+            if (blues === 0) { setTimeout(() => { alert("ПОБЕДА!"); location.reload(); }, 100); }
+            if (reds === 0) { setTimeout(() => { alert("ПОРАЖЕНИЕ!"); location.reload(); }, 100); }
+        }
+
+        function switchTab(tabId, element) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            element.classList.add('active');
+            document.getElementById(`tab-${tabId}`).classList.add('active');
+        }
+    </script>
+</body>
+</html>
